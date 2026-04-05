@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>火柴人格斗 - 五元素之战</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            overflow: hidden;
+        }
+        #gameContainer {
+            position: relative;
+            border: 3px solid #4a90d9;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(74, 144, 217, 0.5);
+        }
+        #gameCanvas {
+            display: block;
+            background: #0f0f23;
+        }
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+        .player-info {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            min-width: 200px;
+        }
+        .player-name {
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .health-bar {
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff4444, #ff6b6b);
+            transition: width 0.3s;
+        }
+        .health-fill.enemy {
+            background: linear-gradient(90deg, #44ff44, #6bff6b);
+        }
+        .skill-bar {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .skill-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            color: #fff;
+            position: relative;
+        }
+        .skill-icon.fire { background: linear-gradient(135deg, #ff4400, #ff6600); }
+        .skill-icon.water { background: linear-gradient(135deg, #0066ff, #0099ff); }
+        .skill-icon.wind { background: linear-gradient(135deg, #00ff88, #88ffcc); }
+        .skill-icon.earth { background: linear-gradient(135deg, #8b4513, #cd853f); }
+        .skill-icon.thunder { background: linear-gradient(135deg, #9933ff, #cc66ff); }
+        .skill-cooldown {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 0%;
+            background: rgba(0, 0, 0, 0.7);
+            transition: height 0.1s;
+        }
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 20px;
+            border-radius: 8px;
+            color: #aaa;
+            font-size: 12px;
+            pointer-events: none;
+        }
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px 60px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+        }
+        #gameOver h2 {
+            color: #fff;
+            font-size: 32px;
+            margin-bottom: 20px;
+        }
+        #gameOver p {
+            color: #aaa;
+            margin-bottom: 20px;
+        }
+        #restartBtn {
+            background: linear-gradient(135deg, #4a90d9, #357abd);
+            color: #fff;
+            border: none;
+            padding: 12px 30px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        #restartBtn:hover {
+            transform: scale(1.05);
+        }
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+        }
+        #startScreen h1 {
+            color: #fff;
+            font-size: 42px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(74, 144, 217, 0.8);
+        }
+        #startScreen .subtitle {
+            color: #4a90d9;
+            font-size: 18px;
+            margin-bottom: 40px;
+        }
+        #startBtn {
+            background: linear-gradient(135deg, #ff4444, #cc0000);
+            color: #fff;
+            border: none;
+            padding: 15px 50px;
+            font-size: 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 5px 20px rgba(255, 68, 68, 0.4);
+        }
+        #startBtn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 5px 30px rgba(255, 68, 68, 0.6);
+        }
+        .controls-info {
+            margin-top: 40px;
+            color: #666;
+            font-size: 14px;
+            text-align: left;
+            line-height: 1.8;
+        }
+        .controls-info span {
+            color: #4a90d9;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="1000" height="600"></canvas>
+        <div id="ui">
+            <div class="player-info">
+                <div class="player-name">玩家</div>
+                <div class="health-bar">
+                    <div class="health-fill" id="playerHealth"></div>
+                </div>
+                <div class="skill-bar">
+                    <div class="skill-icon fire" title="火球术 (1)">🔥<div class="skill-cooldown" id="fireCD"></div></div>
+                    <div class="skill-icon water" title="水盾 (2)">💧<div class="skill-cooldown" id="waterCD"></div></div>
+                    <div class="skill-icon wind" title="风刃 (3)">🌪️<div class="skill-cooldown" id="windCD"></div></div>
+                    <div class="skill-icon earth" title="岩石护甲 (4)">🪨<div class="skill-cooldown" id="earthCD"></div></div>
+                    <div class="skill-icon thunder" title="雷击 (5)">⚡<div class="skill-cooldown" id="thunderCD"></div></div>
+                </div>
+            </div>
+            <div class="player-info" style="text-align: right;">
+                <div class="player-name">敌人</div>
+                <div class="health-bar">
+                    <div class="health-fill enemy" id="enemyHealth"></div>
+                </div>
+            </div>
+        </div>
+        <div id="controls">
+            A/D移动 | W跳跃(两段跳) | J普攻 | K格挡 | L闪避 | 1-5技能
+        </div>
+        <div id="startScreen">
+            <h1>🔥 火柴人格斗 🔥</h1>
+            <div class="subtitle">五元素之战</div>
+            <button id="startBtn">开始战斗</button>
+            <div class="controls-info">
+                <span>A/D</span> - 移动<br>
+                <span>W</span> - 跳跃 (可两段跳)<br>
+                <span>J</span> - 普通攻击<br>
+                <span>K</span> - 格挡<br>
+                <span>L</span> - 闪避<br>
+                <span>1-5</span> - 五元素技能<br>
+                <span>🔥火</span> <span>💧水</span> <span>🌪️风</span> <span>🪨土</span> <span>⚡雷</span>
+            </div>
+        </div>
+        <div id="gameOver">
+            <h2 id="resultText">胜利!</h2>
+            <p id="scoreText">得分: 0</p>
+            <button id="restartBtn">再来一局</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 游戏状态
+        let gameState = 'start'; // start, playing, gameover
+        let score = 0;
+        let round = 1;
+        
+        // 输入管理
+        const keys = {};
+        document.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            if (gameState === 'playing') {
+                handleSkillInput(e.key);
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+        
+        // 技能冷却
+        const skillCooldowns = {
+            fire: 0,
+            water: 0,
+            wind: 0,
+            earth: 0,
+            thunder: 0
+        };
+        
+        // 粒子系统
+        const particles = [];
+        
+        class Particle {
+            constructor(x, y, color, velocity, life = 60) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.vx = velocity.x;
+                this.vy = velocity.y;
+                this.life = life;
+                this.maxLife = life;
+                this.size = Math.random() * 4 + 2;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.1;
+                this.life--;
+            }
+            
+            draw() {
+                const alpha = this.life / this.maxLife;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        // 技能效果
+        const projectiles = [];
+        
+        class Projectile {
+            constructor(x, y, direction, type, owner) {
+                this.x = x;
+                this.y = y;
+                this.direction = direction;
+                this.type = type;
+                this.owner = owner;
+                this.life = 120;
+                
+                switch(type) {
+                    case 'fire':
+                        this.speed = 8;
+                        this.damage = 25;
+                        this.size = 20;
+                        this.color = '#ff4400';
+                        break;
+                    case 'wind':
+                        this.speed = 12;
+                        this.damage = 15;
+                        this.size = 15;
+                        this.color = '#00ff88';
+                        this.life = 80;
+                        break;
+                    case 'thunder':
+                        this.speed = 15;
+                        this.damage = 35;
+                        this.size = 10;
+                        this.color = '#9933ff';
+                        this.life = 60;
+                        break;
+                }
+            }
+            
+            update() {
+                this.x += this.speed * this.direction;
+                this.life--;
+                
+                // 粒子轨迹
+                if (Math.random() > 0.5) {
+                    particles.push(new Particle(
+                        this.x,
+                        this.y,
+                        this.color,
+                        { x: (Math.random() - 0.5) * 2, y: (Math.random() - 0.5) * 2 },
+                        20
+                    ));
+                }
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 20;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        // 火柴人类
+        class Stickman {
+            constructor(x, y, isPlayer = true) {
+                this.x = x;
+                this.y = y;
+                this.isPlayer = isPlayer;
+                this.width = 40;
+                this.height = 80;
+                this.health = 100;
+                this.maxHealth = 100;
+                this.speed = 5;
+                this.velocityX = 0;
+                this.velocityY = 0;
+                this.direction = isPlayer ? 1 : -1;
+                this.isJumping = false;
+                this.jumpCount = 0;
+                this.maxJumps = 2;
+                this.isAttacking = false;
+                this.attackFrame = 0;
+                this.isBlocking = false;
+                this.isDodging = false;
+                this.dodgeFrame = 0;
+                this.invincible = 0;
+                this.stunned = 0;
+                
+                // 技能状态
+                this.waterShield = 0;
+                this.earthArmor = 0;
+                
+                // AI
+                this.aiTimer = 0;
+                this.aiState = 'idle';
+            }
+            
+            update(groundY, opponent) {
+                if (this.stunned > 0) {
+                    this.stunned--;
+                    return;
+                }
+                
+                // 重力
+                this.velocityY += 0.6;
+                this.y += this.velocityY;
+                this.x += this.velocityX;
+                
+                // 地面碰撞
+                if (this.y >= groundY - this.height) {
+                    this.y = groundY - this.height;
+                    this.velocityY = 0;
+                    this.isJumping = false;
+                    this.jumpCount = 0;
+                }
+                
+                // 边界
+                if (this.x < 20) this.x = 20;
+                if (this.x > canvas.width - 60) this.x = canvas.width - 60;
+                
+                // 面向对手
+                if (opponent && !this.isDodging) {
+                    this.direction = opponent.x > this.x ? 1 : -1;
+                }
+                
+                // 无敌时间
+                if (this.invincible > 0) this.invincible--;
+                
+                // 攻击动画
+                if (this.isAttacking) {
+                    this.attackFrame++;
+                    if (this.attackFrame > 15) {
+                        this.isAttacking = false;
+                        this.attackFrame = 0;
+                    }
+                }
+                
+                // 闪避
+                if (this.isDodging) {
+                    this.dodgeFrame++;
+                    this.x += this.direction * 15;
+                    if (this.dodgeFrame > 10) {
+                        this.isDodging = false;
+                        this.dodgeFrame = 0;
+                    }
+                }
+                
+                // 减速
+                this.velocityX *= 0.8;
+                
+                // 技能效果衰减
+                if (this.waterShield > 0) this.waterShield--;
+                if (this.earthArmor > 0) this.earthArmor--;
+            }
+            
+            draw() {
+                const alpha = this.invincible > 0 ? 0.5 : 1;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                
+                const color = this.isPlayer ? '#4a90d9' : '#ff4444';
+                const headY = this.y + 15;
+                const bodyY = this.y + 25;
+                const legY = this.y + 50;
+                
+                // 闪避透明效果
+                if (this.isDodging) {
+                    ctx.globalAlpha = 0.3;
+                }
+                
+                // 格挡姿态
+                if (this.isBlocking) {
+                    ctx.strokeStyle = '#ffff00';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(this.x + 20, this.y + 40, 35, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                // 水盾效果
+                if (this.waterShield > 0) {
+                    ctx.strokeStyle = 'rgba(0, 150, 255, 0.6)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(this.x + 20, this.y + 40, 45, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.fillStyle = 'rgba(0, 150, 255, 0.2)';
+                    ctx.fill();
+                }
+                
+                // 岩石护甲效果
+                if (this.earthArmor > 0) {
+                    ctx.fillStyle = 'rgba(139, 69, 19, 0.5)';
+                    ctx.fillRect(this.x - 5, this.y, 50, 85);
+                }
+                
+                // 头
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(this.x + 20, headY, 12, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                // 身体
+                ctx.beginPath();
+                ctx.moveTo(this.x + 20, headY + 12);
+                ctx.lineTo(this.x + 20, legY);
+                ctx.stroke();
+                
+                // 手臂
+                const armAngle = this.isAttacking ? Math.PI / 3 : Math.PI / 6;
+                ctx.beginPath();
+                ctx.moveTo(this.x + 20, bodyY);
+                if (this.isAttacking) {
+                    // 攻击动作
+                    ctx.lineTo(this.x + 20 + 25 * this.direction, bodyY - 10);
+                    // 攻击特效
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(this.x + 45 * this.direction + 20, bodyY - 10);
+                    ctx.lineTo(this.x + 70 * this.direction + 20, bodyY - 5);
+                    ctx.stroke();
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 3;
+                } else if (this.isBlocking) {
+                    // 格挡动作
+                    ctx.lineTo(this.x + 20 - 15 * this.direction, bodyY - 15);
+                    ctx.moveTo(this.x + 20, bodyY);
+                    ctx.lineTo(this.x + 20 + 15 * this.direction, bodyY - 15);
+                } else {
+                    ctx.lineTo(this.x + 35, bodyY + 15);
+                    ctx.moveTo(this.x + 20, bodyY);
+                    ctx.lineTo(this.x + 5, bodyY + 15);
+                }
+                ctx.stroke();
+                
+                // 腿
+                const legSpread = this.isJumping ? 15 : 8;
+                ctx.beginPath();
+                ctx.moveTo(this.x + 20, legY);
+                ctx.lineTo(this.x + 20 - legSpread, this.y + this.height);
+                ctx.moveTo(this.x + 20, legY);
+                ctx.lineTo(this.x + 20 + legSpread, this.y + this.height);
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+            
+            jump() {
+                if (this.jumpCount < this.maxJumps) {
+                    this.velocityY = -12;
+                    this.isJumping = true;
+                    this.jumpCount++;
+                    // 跳跃粒子
+                    for (let i = 0; i < 5; i++) {
+                        particles.push(new Particle(
+                            this.x + 20,
+                            this.y + this.height,
+                            '#aaa',
+                            { x: (Math.random() - 0.5) * 3, y: -Math.random() * 2 },
+                            20
+                        ));
+                    }
+                }
+            }
+            
+            attack(opponent) {
+                if (this.isAttacking || this.isBlocking) return;
+                this.isAttacking = true;
+                this.attackFrame = 0;
+                
+                // 攻击判定
+                if (opponent && Math.abs(this.x - opponent.x) < 80) {
+                    const damage = opponent.isBlocking ? 5 : (opponent.earthArmor > 0 ? 8 : 15);
+                    opponent.takeDamage(damage, this.direction);
+                    if (opponent.waterShield > 0) {
+                        opponent.takeDamage(-5, 0); // 水盾减伤
+                    }
+                }
+            }
+            
+            block(active) {
+                this.isBlocking = active && !this.isAttacking && !this.isDodging;
+            }
+            
+            dodge() {
+                if (this.isDodging || this.isAttacking) return;
+                this.isDodging = true;
+                this.dodgeFrame = 0;
+                this.invincible = 15;
+            }
+            
+            takeDamage(damage, direction) {
+                if (this.invincible > 0) return;
+                this.health = Math.max(0, Math.min(this.maxHealth, this.health - damage));
+                if (damage > 0) {
+                    this.velocityX = direction * 5;
+                    this.stunned = 10;
+                    this.invincible = 20;
+                    // 受伤粒子
+                    for (let i = 0; i < 10; i++) {
+                        particles.push(new Particle(
+                            this.x + 20,
+                            this.y + 40,
+                            '#ff0000',
+                            { x: (Math.random() - 0.5) * 5, y: (Math.random() - 0.5) * 5 },
+                            30
+                        ));
+                    }
+                }
+            }
+            
+            useSkill(type, opponent) {
+                if (skillCooldowns[type] > 0) return;
+                
+                switch(type) {
+                    case 'fire':
+                        projectiles.push(new Projectile(
+                            this.x + 40 * this.direction,
+                            this.y + 35,
+                            this.direction,
+                            'fire',
+                            this
+                        ));
+                        skillCooldowns.fire = 120;
+                        break;
+                    case 'water':
+                        this.waterShield = 180;
+                        skillCooldowns.water = 300;
+                        break;
+                    case 'wind':
+                        projectiles.push(new Projectile(
+                            this.x + 40 * this.direction,
+                            this.y + 35,
+                            this.direction,
+                            'wind',
+                            this
+                        ));
+                        skillCooldowns.wind = 90;
+                        break;
+                    case 'earth':
+                        this.earthArmor = 300;
+                        skillCooldowns.earth = 360;
+                        break;
+                    case 'thunder':
+                        projectiles.push(new Projectile(
+                            this.x + 40 * this.direction,
+                            this.y + 35,
+                            this.direction,
+                            'thunder',
+                            this
+                        ));
+                        skillCooldowns.thunder = 150;
+                        break;
+                }
+            }
+            
+            ai(opponent) {
+                this.aiTimer++;
+                
+                const distance = Math.abs(this.x - opponent.x);
+                const healthRatio = this.health / this.maxHealth;
+                
+                // 简单AI决策
+                if (this.aiTimer % 10 === 0) {
+                    // 低血量时更保守
+                    if (healthRatio < 0.3) {
+                        this.aiState = Math.random() > 0.3 ? 'retreat' : 'attack';
+                    } else if (distance < 100) {
+                        // 近距离
+                        this.aiState = Math.random() > 0.5 ? 'attack' : 'block';
+                    } else if (distance < 300) {
+                        // 中距离
+                        this.aiState = Math.random() > 0.6 ? 'approach' : 'skill';
+                    } else {
+                        // 远距离
+                        this.aiState = 'approach';
+                    }
+                }
+                
+                // 执行动作
+                switch(this.aiState) {
+                    case 'approach':
+                        this.velocityX = opponent.x > this.x ? 4 : -4;
+                        break;
+                    case 'retreat':
+                        this.velocityX = opponent.x > this.x ? -4 : 4;
+                        break;
+                    case 'attack':
+                        if (distance < 80 && !this.isAttacking) {
+                            this.attack(opponent);
+                        } else {
+                            this.velocityX = opponent.x > this.x ? 5 : -5;
+                        }
+                        break;
+                    case 'block':
+                        this.block(true);
+                        setTimeout(() => this.block(false), 500);
+                        break;
+                    case 'skill':
+                        const skills = ['fire', 'wind', 'thunder'];
+                        const skill = skills[Math.floor(Math.random() * skills.length)];
+                        this.useSkill(skill, opponent);
+                        break;
+                }
+                
+                // 随机跳跃
+                if (Math.random() < 0.02 && !this.isJumping) {
+                    this.jump();
+                }
+                
+                // 随机闪避
+                if (Math.random() < 0.01 && !this.isDodging) {
+                    this.dodge();
+                }
+            }
+        }
+        
+        // 创建玩家和敌人
+        let player, enemy;
+        const groundY = canvas.height - 50;
+        
+        function initGame() {
+            player = new Stickman(100, groundY - 80, true);
+            enemy = new Stickman(canvas.width - 150, groundY - 80, false);
+            score = 0;
+            round = 1;
+            gameState = 'playing';
+            projectiles.length = 0;
+            particles.length = 0;
+            Object.keys(skillCooldowns).forEach(k => skillCooldowns[k] = 0);
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('gameOver').style.display = 'none';
+        }
+        
+        // 处理技能输入
+        function handleSkillInput(key) {
+            if (!player) return;
+            const skillMap = {
+                '1': 'fire',
+                '2': 'water',
+                '3': 'wind',
+                '4': 'earth',
+                '5': 'thunder'
+            };
+            if (skillMap[key]) {
+                player.useSkill(skillMap[key], enemy);
+            }
+        }
+        
+        // 更新UI
+        function updateUI() {
+            document.getElementById('playerHealth').style.width = `${player.health}%`;
+            document.getElementById('enemyHealth').style.width = `${enemy.health}%`;
+            
+            // 技能冷却
+            const maxCD = {
+                fire: 120,
+                water: 300,
+                wind: 90,
+                earth: 360,
+                thunder: 150
+            };
+            
+            Object.keys(skillCooldowns).forEach(skill => {
+                const cd = skillCooldowns[skill];
+                const max = maxCD[skill];
+                const percent = (cd / max) * 100;
+                document.getElementById(`${skill}CD`).style.height = `${percent}%`;
+            });
+        }
+        
+        // 绘制场景
+        function drawScene() {
+            // 背景
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#1a1a2e');
+            gradient.addColorStop(0.5, '#16213e');
+            gradient.addColorStop(1, '#0f0f1a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 星星
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 137) % canvas.width;
+                const y = (i * 97) % (canvas.height - 100);
+                const size = ((i * 13) % 3) + 1;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // 月亮
+            ctx.fillStyle = '#ffffcc';
+            ctx.beginPath();
+            ctx.arc(canvas.width - 100, 80, 40, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1a1a2e';
+            ctx.beginPath();
+            ctx.arc(canvas.width - 85, 75, 35, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 地面
+            ctx.fillStyle = '#2a2a3e';
+            ctx.fillRect(0, groundY, canvas.width, 50);
+            
+            // 地面纹理
+            ctx.strokeStyle = '#3a3a4e';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 50) {
+                ctx.beginPath();
+                ctx.moveTo(i, groundY);
+                ctx.lineTo(i + 25, canvas.height);
+                ctx.stroke();
+            }
+            
+            // 平台装饰
+            ctx.fillStyle = '#4a4a5e';
+            ctx.fillRect(150, groundY - 20, 100, 5);
+            ctx.fillRect(canvas.width - 250, groundY - 20, 100, 5);
+        }
+        
+        // 碰撞检测
+        function checkCollisions() {
+            projectiles.forEach((proj, index) => {
+                const target = proj.owner === player ? enemy : player;
+                const dx = proj.x - (target.x + 20);
+                const dy = proj.y - (target.y + 40);
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < proj.size + 30 && target.invincible <= 0) {
+                    const damage = target.isBlocking ? proj.damage * 0.3 : proj.damage;
+                    target.takeDamage(damage * (target.earthArmor > 0 ? 0.5 : 1), proj.direction);
+                    if (target.waterShield > 0) {
+                        target.takeDamage(-damage * 0.3, 0);
+                    }
+                    proj.life = 0;
+                    
+                    // 击中粒子
+                    for (let i = 0; i < 20; i++) {
+                        particles.push(new Particle(
+                            proj.x,
+                            proj.y,
+                            proj.color,
+                            { x: (Math.random() - 0.5) * 8, y: (Math.random() - 0.5) * 8 },
+                            40
+                        ));
+                    }
+                }
+            });
+            
+            // 清理过期投射物
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                if (projectiles[i].life <= 0 || projectiles[i].x < 0 || projectiles[i].x > canvas.width) {
+                    projectiles.splice(i, 1);
+                }
+            }
+        }
+        
+        // 游戏结束检查
+        function checkGameOver() {
+            if (player.health <= 0) {
+                gameState = 'gameover';
+                document.getElementById('resultText').textContent = '失败...';
+                document.getElementById('resultText').style.color = '#ff4444';
+                document.getElementById('scoreText').textContent = `得分: ${score} | 回合: ${round}`;
+                document.getElementById('gameOver').style.display = 'block';
+            } else if (enemy.health <= 0) {
+                score += 100 * round;
+                round++;
+                // 新敌人
+                enemy = new Stickman(canvas.width - 150, groundY - 80, false);
+                enemy.maxHealth = 100 + round * 20;
+                enemy.health = enemy.maxHealth;
+                enemy.speed = 5 + round * 0.5;
+            }
+        }
+        
+        // 游戏循环
+        function gameLoop() {
+            // 绘制场景
+            drawScene();
+            
+            if (gameState === 'playing') {
+                // 玩家输入
+                if (keys['a']) player.velocityX = -player.speed;
+                if (keys['d']) player.velocityX = player.speed;
+                if (keys['w']) {
+                    if (!player.isJumping || player.jumpCount < player.maxJumps) {
+                        if (!keys['w_pressed']) {
+                            player.jump();
+                            keys['w_pressed'] = true;
+                        }
+                    }
+                } else {
+                    keys['w_pressed'] = false;
+                }
+                if (keys['j']) player.attack(enemy);
+                if (keys['k']) player.block(true);
+                else player.block(false);
+                if (keys['l']) {
+                    if (!keys['l_pressed']) {
+                        player.dodge();
+                        keys['l_pressed'] = true;
+                    }
+                } else {
+                    keys['l_pressed'] = false;
+                }
+                
+                // 更新角色
+                player.update(groundY, enemy);
+                enemy.update(groundY, player);
+                
+                // 敌人AI
+                enemy.ai(player);
+                
+                // 更新投射物
+                projectiles.forEach(p => p.update());
+                
+                // 更新粒子
+                particles.forEach(p => p.update());
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    if (particles[i].life <= 0) particles.splice(i, 1);
+                }
+                
+                // 碰撞检测
+                checkCollisions();
+                
+                // 更新冷却
+                Object.keys(skillCooldowns).forEach(k => {
+                    if (skillCooldowns[k] > 0) skillCooldowns[k]--;
+                });
+                
+                // UI更新
+                updateUI();
+                
+                // 游戏结束检查
+                checkGameOver();
+            }
+            
+            // 绘制角色
+            if (player) player.draw();
+            if (enemy) enemy.draw();
+            
+            // 绘制投射物
+            projectiles.forEach(p => p.draw());
+            
+            // 绘制粒子
+            particles.forEach(p => p.draw());
+            
+            // 显示回合
+            if (gameState === 'playing') {
+                ctx.fillStyle = '#fff';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(`回合 ${round}`, canvas.width / 2, 30);
+                ctx.font = '16px Arial';
+                ctx.fillText(`得分: ${score}`, canvas.width / 2, 55);
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 事件监听
+        document.getElementById('startBtn').addEventListener('click', initGame);
+        document.getElementById('restartBtn').addEventListener('click', initGame);
+        
+        // 启动游戏循环
+        gameLoop();
+    </script>
+</body>
+</html>
